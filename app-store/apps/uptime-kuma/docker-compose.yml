@@ -1,0 +1,13 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:latest
+    container_name: uptime-kuma
+    labels:
+      - "gns.app=true"
+      - "gns.app.id=uptime-kuma"
+      - "gns.app.name=Uptime Kuma"
+    ports:
+      - "3001:3001"
+    volumes:
+      - /opt/gns/data/uptime-kuma:/app/data
+    restart: unless-stopped

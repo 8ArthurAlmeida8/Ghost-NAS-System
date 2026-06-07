@@ -1,0 +1,106 @@
+#cloud-config
+# GNS Autoinstall Configuration (Ubuntu Subiquity)
+# Place this file at the root of a USB drive as: /autoinstall.yaml
+# or serve via HTTP on boot with ds=nocloud-net;s=http://<server>/
+
+autoinstall:
+  version: 1
+  locale: pt_BR.UTF-8
+
+  keyboard:
+    layout: br
+    variant: ''
+
+  identity:
+    hostname: ghost-nas
+    # Username/password are set by gns-firstboot.sh on first boot.
+    # We create a temporary locked account here.
+    username: gns-setup
+    password: '!'
+
+  network:
+    version: 2
+    ethernets:
+      eth0:
+        dhcp4: true
+        dhcp6: false
+        optional: true
+
+  storage:
+    layout:
+      name: lvm
+    # GNS uses LVM so you can later expand /data without reinstalling.
+    # The installer will use the entire disk. If you want to share the
+    # disk between OS and NAS data, set size for the root LV here.
+
+  packages:
+    - openssh-server
+    - docker.io
+    - docker-compose-v2
+    - samba
+    - samba-common-bin
+    - wsdd2
+    - lm-sensors
+    - hddtemp
+    - vnstat
+    - avahi-daemon
+    - fail2ban
+    - ufw
+    - nodejs
+    - npm
+    - curl
+    - git
+    - htop
+    - net-tools
+    - python3
+
+  ssh:
+    install-server: true
+    allow-pw: true
+
+  user-data:
+    # Disable cloud-init after first boot
+    disable_root: true
+
+  late-commands:
+    # Copy GNS files into system
+    - "cp -r /cdrom/gns-overlay/usr /target/usr"
+    - "cp -r /cdrom/gns-overlay/etc /target/etc"
+
+    # Copy systemd units
+    - "cp /cdrom/gns-overlay/systemd/*.service /target/etc/systemd/system/"
+
+    # Set permissions on scripts
+    - "chmod +x /target/usr/share/gns/scripts/*.sh"
+    - "chmod +x /target/etc/update-motd.d/00-gns-logo"
+
+    # Enable GNS services
+    - "curtin in-target -- systemctl enable gns-firstboot.service"
+    - "curtin in-target -- systemctl enable gns-ip-detect.service"
+    - "curtin in-target -- systemctl enable gns-webui.service"
+    - "curtin in-target -- systemctl enable docker"
+    - "curtin in-target -- systemctl enable smbd"
+    - "curtin in-target -- systemctl enable nmbd"
+    - "curtin in-target -- systemctl enable wsdd2"
+    - "curtin in-target -- systemctl enable avahi-daemon"
+
+    # Create gns-svc user (non-root service account for Web UI)
+    - "curtin in-target -- useradd -r -s /usr/sbin/nologin -G docker gns-svc"
+
+    # Create /data directory structure
+    - "mkdir -p /target/data/shares/public /target/data/shares/private"
+
+    # Apply firewall rules
+    - "curtin in-target -- ufw --force reset"
+    - "curtin in-target -- ufw default deny incoming"
+    - "curtin in-target -- ufw default allow outgoing"
+    - "curtin in-target -- ufw allow 22/tcp"
+    - "curtin in-target -- ufw allow 8080/tcp"
+    - "curtin in-target -- ufw allow from 192.168.0.0/16 to any port 445"
+    - "curtin in-target -- ufw allow from 192.168.0.0/16 to any port 139"
+    - "curtin in-target -- ufw allow 5353/udp"
+    - "curtin in-target -- ufw allow 3702/udp"
+    - "curtin in-target -- ufw --force enable"
+
+  # Reboot automatically after install
+  shutdown: reboot

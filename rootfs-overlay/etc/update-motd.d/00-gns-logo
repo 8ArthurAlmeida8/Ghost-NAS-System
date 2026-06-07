@@ -1,0 +1,17 @@
+#!/bin/sh
+# /etc/update-motd.d/00-gns-logo
+# Exibe o logo GNS e informações do sistema no login do console
+
+# Logo
+cat /usr/share/gns/ascii/gns_logo.txt
+
+# Info de rede
+IP=$(cat /run/gns/current-ip 2>/dev/null || hostname -I | awk '{print $1}')
+WEBUI="http://$IP"
+
+echo "  ┌──────────────────────────────────────────────────────┐"
+printf  "  │  🌐 Web UI : %-39s│\n" "$WEBUI"
+printf  "  │  💻 SSH    : %-39s│\n" "ssh $(whoami)@$IP"
+printf  "  │  🕐 Uptime : %-39s│\n" "$(uptime -p 2>/dev/null | sed 's/up //')"
+echo "  └──────────────────────────────────────────────────────┘"
+echo ""

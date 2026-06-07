@@ -1,0 +1,14 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    labels:
+      - "gns.app=true"
+      - "gns.app.id=jellyfin"
+      - "gns.app.name=Jellyfin"
+    network_mode: host
+    volumes:
+      - /opt/gns/data/jellyfin/config:/config
+      - /opt/gns/data/jellyfin/cache:/cache
+      - /opt/gns/data/shares:/media
+    restart: unless-stopped

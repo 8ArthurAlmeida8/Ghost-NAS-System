@@ -1,0 +1,93 @@
+#!/bin/bash
+# config/hooks/normal/0100-gns-setup.hook.chroot
+# Runs inside the chroot during ISO build.
+# Sets up GNS files, permissions, and systemd units.
+
+set -euo pipefail
+
+echo "[GNS-HOOK] Iniciando configuração do GNS no chroot..."
+
+# --- Desabilitar MOTDs padrão do Ubuntu ---
+for f in /etc/update-motd.d/10-help-text \
+          /etc/update-motd.d/50-motd-news \
+          /etc/update-motd.d/85-fwf \
+          /etc/update-motd.d/90-updates-available \
+          /etc/update-motd.d/91-release-upgrade; do
+    [ -f "$f" ] && chmod -x "$f" || true
+done
+
+# --- Permissões dos scripts ---
+chmod +x /usr/share/gns/scripts/gns-firstboot.sh
+chmod +x /usr/share/gns/scripts/gns-detect-ip.sh
+chmod +x /etc/update-motd.d/00-gns-logo
+
+# --- Criar usuário de serviço da Web UI ---
+if ! id gns-svc &>/dev/null; then
+    useradd -r -s /usr/sbin/nologin -G docker gns-svc 2>/dev/null || true
+fi
+
+# --- Criar estrutura de diretórios ---
+mkdir -p /opt/gns/webui
+mkdir -p /opt/gns/data
+mkdir -p /data/shares/public
+mkdir -p /data/shares/private
+mkdir -p /var/log/gns
+mkdir -p /etc/gns
+
+chown -R gns-svc:gns-svc /opt/gns /var/log/gns
+chmod 777 /data/shares/public
+chmod 770 /data/shares/private
+
+# --- Criar grupo de usuários NAS ---
+groupadd -f gns-users
+
+# --- Aplicar configuração Docker ---
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json << 'DOCKERCONF'
+{
+  "icc": false,
+  "no-new-privileges": true,
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+DOCKERCONF
+
+# --- SSH hardening ---
+cat > /etc/ssh/sshd_config.d/gns-hardening.conf << 'SSHCONF'
+Protocol 2
+PermitRootLogin no
+MaxAuthTries 3
+LoginGraceTime 30
+PasswordAuthentication yes
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+X11Forwarding no
+AllowTcpForwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+SSHCONF
+
+# --- Banner SSH ---
+cat > /etc/ssh/gns-banner << 'BANNER'
+  ╔══════════════════════════════════════╗
+  ║         Ghost NAS System             ║
+  ║    Acesso autorizado somente         ║
+  ╚══════════════════════════════════════╝
+BANNER
+echo "Banner /etc/ssh/gns-banner" >> /etc/ssh/sshd_config.d/gns-hardening.conf
+
+# --- Habilitar serviços ---
+systemctl enable docker        2>/dev/null || true
+systemctl enable gns-firstboot 2>/dev/null || true
+systemctl enable gns-ip-detect 2>/dev/null || true
+systemctl enable gns-webui     2>/dev/null || true
+systemctl enable smbd          2>/dev/null || true
+systemctl enable nmbd          2>/dev/null || true
+systemctl enable wsdd2         2>/dev/null || true
+systemctl enable avahi-daemon  2>/dev/null || true
+systemctl enable fail2ban      2>/dev/null || true
+
+echo "[GNS-HOOK] Configuração concluída com sucesso!"

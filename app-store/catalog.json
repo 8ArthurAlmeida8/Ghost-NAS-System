@@ -1,0 +1,92 @@
+[
+  {
+    "id": "jellyfin",
+    "name": "Jellyfin",
+    "description": "Servidor de mídia open source. Filmes, séries, músicas e fotos para todos os seus dispositivos.",
+    "icon": "🎬",
+    "category": "Media",
+    "port": 8096,
+    "compose": "jellyfin/docker-compose.yml"
+  },
+  {
+    "id": "nextcloud",
+    "name": "Nextcloud",
+    "description": "Sua nuvem privada. Arquivos, calendário, contatos e muito mais — tudo no seu servidor.",
+    "icon": "☁️",
+    "category": "Productivity",
+    "port": 8081,
+    "compose": "nextcloud/docker-compose.yml"
+  },
+  {
+    "id": "portainer",
+    "name": "Portainer",
+    "description": "Interface visual para gerenciar containers Docker de forma fácil e poderosa.",
+    "icon": "🐳",
+    "category": "Tools",
+    "port": 9000,
+    "compose": "portainer/docker-compose.yml"
+  },
+  {
+    "id": "pihole",
+    "name": "Pi-hole",
+    "description": "Bloqueador de anúncios para toda a sua rede. DNS sinkhole que funciona com qualquer dispositivo.",
+    "icon": "🛡️",
+    "category": "Network",
+    "port": 8082,
+    "compose": "pihole/docker-compose.yml"
+  },
+  {
+    "id": "homeassistant",
+    "name": "Home Assistant",
+    "description": "Automação residencial open source. Controle sua casa inteligente de um único lugar.",
+    "icon": "🏠",
+    "category": "Smart Home",
+    "port": 8123,
+    "compose": "homeassistant/docker-compose.yml"
+  },
+  {
+    "id": "vaultwarden",
+    "name": "Vaultwarden",
+    "description": "Gerenciador de senhas self-hosted compatível com Bitwarden. Segurança total nas suas mãos.",
+    "icon": "🔐",
+    "category": "Security",
+    "port": 8083,
+    "compose": "vaultwarden/docker-compose.yml"
+  },
+  {
+    "id": "filebrowser",
+    "name": "File Browser",
+    "description": "Gerenciador de arquivos web simples e elegante. Acesse e compartilhe seus arquivos pelo navegador.",
+    "icon": "📂",
+    "category": "Tools",
+    "port": 8084,
+    "compose": "filebrowser/docker-compose.yml"
+  },
+  {
+    "id": "uptime-kuma",
+    "name": "Uptime Kuma",
+    "description": "Monitor de uptime self-hosted. Acompanhe seus serviços e receba alertas em tempo real.",
+    "icon": "📊",
+    "category": "Monitoring",
+    "port": 3001,
+    "compose": "uptime-kuma/docker-compose.yml"
+  },
+  {
+    "id": "gitea",
+    "name": "Gitea",
+    "description": "Seu GitHub privado. Hospede seus repositórios Git de forma leve e rápida.",
+    "icon": "🐙",
+    "category": "Development",
+    "port": 3000,
+    "compose": "gitea/docker-compose.yml"
+  },
+  {
+    "id": "plex",
+    "name": "Plex",
+    "description": "Plataforma de mídia premium. Organize e transmita seus filmes e músicas em qualquer tela.",
+    "icon": "📺",
+    "category": "Media",
+    "port": 32400,
+    "compose": "plex/docker-compose.yml"
+  }
+]

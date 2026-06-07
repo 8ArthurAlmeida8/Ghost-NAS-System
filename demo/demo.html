@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghost NAS System — Web Console</title>
+    <!-- Google Fonts: Outfit (modern sans) e JetBrains Mono (monospaced) -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js para gráficos vivos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #07090e;
+            --panel-bg: rgba(16, 20, 30, 0.65);
+            --border-glow: rgba(0, 255, 136, 0.15);
+            --accent-green: #00ff88;
+            --accent-cyan: #00d9ff;
+            --accent-orange: #ff9d00;
+            --accent-red: #ff3c3c;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --sidebar-width: 260px;
+            --glass-blur: blur(16px) saturate(180%);
+            --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.1) transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 10% 20%, rgba(0, 217, 255, 0.05) 0px, transparent 50%),
+                radial-gradient(at 90% 80%, rgba(0, 255, 136, 0.04) 0px, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(138, 43, 226, 0.03) 0px, transparent 60%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: rgba(10, 12, 18, 0.85);
+            backdrop-filter: var(--glass-blur);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+
+        .logo-glow {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-cyan));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+            font-weight: 800;
+            color: #07090e;
+            font-size: 20px;
+        }
+
+        .logo-title {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: linear-gradient(to right, #ffffff, #8892b0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .menu-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-grow: 1;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+
+        .menu-item:hover, .menu-item.active {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .menu-item.active {
+            background: linear-gradient(90deg, rgba(0, 255, 136, 0.1) 0%, rgba(0, 217, 255, 0.02) 100%);
+            border-left: 3px solid var(--accent-green);
+        }
+
+        .menu-item svg {
+            width: 20px;
+            height: 20px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            transition: transform 0.3s ease;
+        }
+
+        .menu-item:hover svg {
+            transform: scale(1.1);
+        }
+
+        .system-status-indicator {
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            margin-top: auto;
+        }
+
+        .indicator-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .indicator-row:last-child { margin-bottom: 0; }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-green);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent-green);
+            display: inline-block;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(0, 255, 136, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); }
+        }
+
+        /* --- MAIN CONTENT AREA --- */
+        .main-container {
+            flex-grow: 1;
+            padding: 40px;
+            overflow-y: auto;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 20px;
+        }
+
+        .user-badge {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--panel-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .badge-avatar {
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-green));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #07090e;
+            font-size: 12px;
+        }
+
+        /* --- GERAL CARDS & GLASSMORPHISM --- */
+        .grid-dashboard {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .glass-card {
+            background: var(--panel-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: var(--shadow-glow);
+            border-radius: 16px;
+            padding: 24px;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0%, transparent 100%);
+            pointer-events: none;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(0, 255, 136, 0.2);
+        }
+
+        .card-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-value {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            background: linear-gradient(to right, #fff, #b3b9c9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .card-extra {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* --- GRÁFICOS --- */
+        .grid-charts {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+
+        .chart-box {
+            height: 320px;
+            position: relative;
+        }
+
+        /* --- SEÇÕES (DOCKER, SAMBA, TERMINAL...) --- */
+        .tab-section {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        .tab-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- TABELA E GERENCIADORES --- */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+            font-size: 15px;
+        }
+
+        th {
+            text-align: left;
+            padding: 14px 16px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-running { background: rgba(0, 255, 136, 0.1); color: var(--accent-green); border: 1px solid rgba(0, 255, 136, 0.2); }
+        .badge-stopped { background: rgba(255, 60, 60, 0.1); color: var(--accent-red); border: 1px solid rgba(255, 60, 60, 0.2); }
+        .badge-warning { background: rgba(255, 157, 0, 0.1); color: var(--accent-orange); border: 1px solid rgba(255, 157, 0, 0.2); }
+
+        .btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            background: rgba(0, 255, 136, 0.15);
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 60, 60, 0.15);
+            border-color: var(--accent-red);
+            color: var(--accent-red);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-cyan));
+            color: #07090e;
+            font-weight: 600;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+            transform: scale(1.02);
+            color: #07090e;
+        }
+
+        /* --- TERMINAL INTERATIVO --- */
+        .terminal-box {
+            background: #05070a;
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 20px;
+            height: 480px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .terminal-output {
+            white-space: pre-wrap;
+            color: #a6e22e;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .terminal-input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent-cyan);
+            font-size: 14px;
+        }
+
+        .terminal-input-row input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            flex-grow: 1;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+        }
+
+        /* --- MODAL PARA CRIAR PASTA COMPARTILHADA --- */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #0f121a;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 32px;
+            width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .form-group input, .form-group select {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 10px;
+            color: #fff;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent-green);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div>
+            <div class="logo-area">
+                <div class="logo-glow">G</div>
+                <div class="logo-title">GHOST NAS</div>
+            </div>
+            
+            <ul class="menu-list">
+                <li class="menu-item active" onclick="switchTab('dashboard')">
+                    <svg viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                    Painel Geral
+                </li>
+                <li class="menu-item" onclick="switchTab('storage')">
+                    <svg viewBox="0 0 24 24"><path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-3m-13 0h3m4 0h6m-9-9h.01M20 12h.01M4 12h.01M10 8h.01"/></svg>
+                    Discos & Raid
+                </li>
+                <li class="menu-item" onclick="switchTab('samba')">
+                    <svg viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                    Samba Shares
+                </li>
+                <li class="menu-item" onclick="switchTab('docker')">
+                    <svg viewBox="0 0 24 24"><path d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    Docker Apps
+                </li>
+                <li class="menu-item" onclick="switchTab('terminal')">
+                    <svg viewBox="0 0 24 24"><path d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    Terminal OS
+                </li>
+            </ul>
+        </div>
+
+        <div class="system-status-indicator">
+            <div class="indicator-row">
+                <span>Status do NAS</span>
+                <span class="status-badge badge-running"><span class="pulse-dot"></span>Ativo</span>
+            </div>
+            <div class="indicator-row">
+                <span>Uptime</span>
+                <span id="uptime-clock" style="font-family: 'JetBrains Mono'; color: #fff;">00d 02h 43m</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="main-container">
+        
+        <!-- HEADER BAR -->
+        <div class="header-bar">
+            <div>
+                <h1 id="tab-title" style="font-size: 28px; font-weight: 700;">Painel Geral</h1>
+                <p style="color: var(--text-secondary); font-size: 14px; margin-top: 4px;">Ghost NAS System OS • IP Local detectado</p>
+            </div>
+            <div class="user-badge">
+                <div class="badge-avatar">A</div>
+                <span style="font-weight: 600;">admin</span>
+            </div>
+        </div>
+
+        <!-- ================= SECTION: DASHBOARD ================= -->
+        <div id="section-dashboard" class="tab-section active">
+            <!-- CARDS DE MÉTRICAS -->
+            <div class="grid-dashboard">
+                <div class="glass-card">
+                    <div class="card-title">Processador (CPU) <span style="color: var(--accent-green);">●</span></div>
+                    <div class="card-value" id="val-cpu">12%</div>
+                    <div class="card-extra">
+                        <span>Frequência: 2.4 GHz</span> • <span>Temp: <span id="val-temp">42</span>°C</span>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="card-title">Memória RAM <span style="color: var(--accent-cyan);">●</span></div>
+                    <div class="card-value" id="val-ram">18%</div>
+                    <div class="card-extra">
+                        <span>Usado: 1.44 GB</span> • <span>Total: 8.00 GB</span>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="card-title">Armazenamento <span style="color: var(--accent-orange);">●</span></div>
+                    <div class="card-value">34%</div>
+                    <div class="card-extra">
+                        <span>Livre: 1.32 TB</span> • <span>Total: 2.00 TB</span>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="card-title">Taxa de Rede <span style="color: var(--accent-green);">●</span></div>
+                    <div class="card-value" style="font-size: 26px;" id="val-net">↓ 1.2 MB/s</div>
+                    <div class="card-extra">
+                        <span id="val-net-up">↑ 340 KB/s</span> • <span>mDNS: ghost-nas.local</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GRÁFICOS EM TEMPO REAL -->
+            <div class="grid-charts" style="margin-top: 32px;">
+                <div class="glass-card">
+                    <div class="card-title">Monitoramento de Recursos (I/O & Uso)</div>
+                    <div class="chart-box">
+                        <canvas id="sysChart"></canvas>
+                    </div>
+                </div>
+                <div class="glass-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="card-title">Saúde do Armazenamento</div>
+                        <div style="text-align: center; margin: 20px 0;">
+                            <span style="font-size: 56px; color: var(--accent-green); text-shadow: 0 0 20px rgba(0, 255, 136, 0.3);">100%</span>
+                            <p style="color: var(--text-secondary); font-size: 13px; text-transform: uppercase; margin-top: 8px;">Integridade dos Discos</p>
+                        </div>
+                    </div>
+                    <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 16px;">
+                        <div class="indicator-row">
+                            <span>S.M.A.R.T. Status</span>
+                            <span style="color: var(--accent-green); font-weight: 600;">SAUDÁVEL</span>
+                        </div>
+                        <div class="indicator-row" style="margin-top: 8px;">
+                            <span>Temperatura Média</span>
+                            <span>36°C</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SECTION: STORAGE ================= -->
+        <div id="section-storage" class="tab-section">
+            <div class="glass-card">
+                <div class="card-title" style="margin-bottom: 20px;">Discos Rígidos Conectados</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Identificador</th>
+                            <th>Modelo / SSD</th>
+                            <th>Capacidade</th>
+                            <th>Temperatura</th>
+                            <th>Saúde (SMART)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-family: 'JetBrains Mono'; font-weight: 600;">/dev/sda</td>
+                            <td>Crucial BX500 SSD (GNS System Boot)</td>
+                            <td>240 GB</td>
+                            <td>34°C</td>
+                            <td><span class="status-badge badge-running">Saudável</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-family: 'JetBrains Mono'; font-weight: 600;">/dev/sdb</td>
+                            <td>Western Digital Red (NAS Drive Pro)</td>
+                            <td>2.0 TB</td>
+                            <td>38°C</td>
+                            <td><span class="status-badge badge-running">Saudável</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= SECTION: SAMBA ================= -->
+        <div id="section-samba" class="tab-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h3 style="font-size: 18px; font-weight: 600;">Pastas Compartilhadas via Samba</h3>
+                <button class="btn btn-primary" onclick="openModal()">Novo Compartilhamento</button>
+            </div>
+
+            <div class="glass-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome do Share</th>
+                            <th>Caminho Absoluto</th>
+                            <th>Acesso Público</th>
+                            <th>Escrita Permetida</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="samba-table-body">
+                        <tr>
+                            <td style="font-weight: 600;">public</td>
+                            <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">/mnt/storage/public</td>
+                            <td><span class="status-badge badge-running">SIM</span></td>
+                            <td><span class="status-badge badge-running">SIM</span></td>
+                            <td><button class="btn btn-danger" onclick="deleteShare(this)">Excluir</button></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 600;">arquivos-privados</td>
+                            <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">/mnt/storage/private</td>
+                            <td><span class="status-badge badge-stopped">NÃO</span></td>
+                            <td><span class="status-badge badge-running">SIM</span></td>
+                            <td><button class="btn btn-danger" onclick="deleteShare(this)">Excluir</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="glass-card" style="margin-top: 32px;">
+                <div class="card-title">Como mapear essa pasta no Windows:</div>
+                <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-top: 8px;">
+                    Abra o seu **Explorador de Arquivos** no Windows, clique com o botão direito em "Este Computador", selecione **"Mapear unidade de rede..."** e digite o caminho abaixo:
+                </p>
+                <div style="background: #05070a; border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; font-family: 'JetBrains Mono'; margin-top: 12px; color: var(--accent-cyan); font-size: 14px;">
+                    \\ghost-nas\public
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SECTION: DOCKER ================= -->
+        <div id="section-docker" class="tab-section">
+            <div class="glass-card">
+                <div class="card-title" style="margin-bottom: 20px;">Serviços Docker Rodando no NAS</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome da Aplicação</th>
+                            <th>Imagem Docker</th>
+                            <th>Porta Interna</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight: 600;">gns-backend</td>
+                            <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">ghostnas/webui:latest</td>
+                            <td style="font-family: 'JetBrains Mono';">8080:8080</td>
+                            <td><span class="status-badge badge-running" id="status-gns">Rodando</span></td>
+                            <td>
+                                <button class="btn btn-danger" id="btn-gns" onclick="toggleDocker('gns')">Parar</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 600;">pi-hole</td>
+                            <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">pihole/pihole:latest</td>
+                            <td style="font-family: 'JetBrains Mono';">80:80</td>
+                            <td><span class="status-badge badge-running" id="status-pi">Rodando</span></td>
+                            <td>
+                                <button class="btn btn-danger" id="btn-pi" onclick="toggleDocker('pi')">Parar</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 600;">nextcloud</td>
+                            <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">nextcloud:latest</td>
+                            <td style="font-family: 'JetBrains Mono';">8000:80</td>
+                            <td><span class="status-badge badge-stopped" id="status-nc">Parado</span></td>
+                            <td>
+                                <button class="btn btn-primary" style="background: var(--accent-green); color: #07090e;" id="btn-nc" onclick="toggleDocker('nc')">Iniciar</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= SECTION: TERMINAL ================= -->
+        <div id="section-terminal" class="tab-section">
+            <div class="glass-card">
+                <div class="card-title" style="margin-bottom: 12px;">Web Shell Console (Acesso SSH Simulado)</div>
+                <div class="terminal-box" id="terminal-box">
+                    <div class="terminal-output" id="terminal-output">Conectando ao sistema operacional GNS...
+Autenticado com sucesso como usuário 'admin'.
+Digite 'help' para listar os comandos simulados disponíveis.
+
+GNS CLI Console v1.0.0
+</div>
+                    <div class="terminal-input-row">
+                        <span>admin@ghost-nas:~$</span>
+                        <input type="text" id="terminal-input" placeholder="digite o comando aqui..." autofocus>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL CRIAR SHARE -->
+    <div class="modal" id="share-modal">
+        <div class="modal-content">
+            <h3 style="font-size: 20px; font-weight: 700; margin-bottom: 8px;">Criar Compartilhamento Samba</h3>
+            <p style="font-size: 13px; color: var(--text-secondary);">Isso vai criar uma pasta virtual e configurar o Samba automaticamente.</p>
+            
+            <div class="form-group" style="margin-top: 16px;">
+                <label>Nome da Pasta</label>
+                <input type="text" id="share-name" placeholder="Ex: filmes-hd">
+            </div>
+            
+            <div class="form-group">
+                <label>Acesso Público</label>
+                <select id="share-public">
+                    <option value="sim">Sim (Todos da rede podem ver)</option>
+                    <option value="nao">Não (Apenas usuários permitidos)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Permitir Escrita</label>
+                <select id="share-writable">
+                    <option value="sim">Sim (Pode enviar e deletar arquivos)</option>
+                    <option value="nao">Não (Apenas leitura)</option>
+                </select>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px;">
+                <button class="btn" onclick="closeModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="createShare()">Criar Compartilhamento</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT DAS ABAS E SIMULAÇÕES -->
+    <script>
+        // Alternância de Abas
+        function switchTab(tabName) {
+            // Remove ativa de todos os botões da barra lateral
+            document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
+            // Oculta todas as seções
+            document.querySelectorAll('.tab-section').forEach(section => section.classList.remove('active'));
+
+            // Mostra a selecionada
+            const selectedSection = document.getElementById(`section-${tabName}`);
+            selectedSection.classList.add('active');
+
+            // Ativa o botão correto na sidebar
+            const activeItem = Array.from(document.querySelectorAll('.menu-item')).find(item => item.textContent.includes(
+                tabName === 'dashboard' ? 'Painel Geral' :
+                tabName === 'storage' ? 'Discos' :
+                tabName === 'samba' ? 'Samba' :
+                tabName === 'docker' ? 'Docker' : 'Terminal'
+            ));
+            if (activeItem) activeItem.classList.add('active');
+
+            // Muda o título do Header
+            const titleMap = {
+                dashboard: 'Painel Geral',
+                storage: 'Discos & Raid',
+                samba: 'Samba Shares',
+                docker: 'Docker Apps',
+                terminal: 'Terminal OS'
+            };
+            document.getElementById('tab-title').textContent = titleMap[tabName];
+        }
+
+        // Simulação do Docker
+        function toggleDocker(appId) {
+            const statusBadge = document.getElementById(`status-${appId}`);
+            const actionBtn = document.getElementById(`btn-${appId}`);
+
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Aguarde...';
+
+            setTimeout(() => {
+                if (statusBadge.textContent === 'Rodando') {
+                    statusBadge.textContent = 'Parado';
+                    statusBadge.className = 'status-badge badge-stopped';
+                    actionBtn.textContent = 'Iniciar';
+                    actionBtn.style.background = 'var(--accent-green)';
+                    actionBtn.style.color = '#07090e';
+                    actionBtn.className = 'btn';
+                } else {
+                    statusBadge.textContent = 'Rodando';
+                    statusBadge.className = 'status-badge badge-running';
+                    actionBtn.textContent = 'Parar';
+                    actionBtn.style.background = 'rgba(255,255,255,0.05)';
+                    actionBtn.style.color = '#fff';
+                    actionBtn.className = 'btn btn-danger';
+                }
+                actionBtn.disabled = false;
+            }, 1200);
+        }
+
+        // Modal Samba
+        function openModal() {
+            document.getElementById('share-modal').style.display = 'flex';
+        }
+        function closeModal() {
+            document.getElementById('share-modal').style.display = 'none';
+        }
+
+        // Criar Compartilhamento
+        function createShare() {
+            const name = document.getElementById('share-name').value.trim();
+            const publicAccess = document.getElementById('share-public').value;
+            const writable = document.getElementById('share-writable').value;
+
+            if (!name) {
+                alert('Por favor, informe o nome da pasta compartilhado.');
+                return;
+            }
+
+            const tbody = document.getElementById('samba-table-body');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="font-weight: 600;">${name}</td>
+                <td style="font-family: 'JetBrains Mono'; color: var(--text-secondary);">/mnt/storage/${name}</td>
+                <td><span class="status-badge ${publicAccess === 'sim' ? 'badge-running' : 'badge-stopped'}">${publicAccess.toUpperCase()}</span></td>
+                <td><span class="status-badge ${writable === 'sim' ? 'badge-running' : 'badge-stopped'}">${writable.toUpperCase()}</span></td>
+                <td><button class="btn btn-danger" onclick="deleteShare(this)">Excluir</button></td>
+            `;
+            tbody.appendChild(tr);
+
+            // Limpa formulário
+            document.getElementById('share-name').value = '';
+            closeModal();
+        }
+
+        function deleteShare(btn) {
+            if(confirm('Tem certeza que deseja excluir esse compartilhamento?')) {
+                btn.closest('tr').remove();
+            }
+        }
+
+        // Simulação do Terminal
+        const terminalInput = document.getElementById('terminal-input');
+        const terminalOutput = document.getElementById('terminal-output');
+        const terminalBox = document.getElementById('terminal-box');
+
+        terminalInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                const cmd = this.value.trim();
+                this.value = '';
+                
+                if (cmd) {
+                    executeTerminalCommand(cmd);
+                }
+            }
+        });
+
+        function executeTerminalCommand(cmd) {
+            terminalOutput.innerHTML += `\n\n\033[1;36madmin@ghost-nas:~$ ${cmd}\033[0m`;
+            
+            const lowerCmd = cmd.toLowerCase();
+            let response = '';
+
+            if (lowerCmd === 'help') {
+                response = `Comandos disponíveis na demonstração:
+  help      - Mostra esta lista de ajuda.
+  neofetch  - Desenha o logotipo do Ghost NAS com as especificações do OS.
+  docker ps - Lista os containers do Docker.
+  df -h     - Exibe o espaço disponível no HD.
+  clear     - Limpa a tela do terminal.`;
+            } else if (lowerCmd === 'neofetch') {
+                // Carrega a arte ASCII atualizada dinamicamente da raiz do projeto!
+                fetch('/arte.txt')
+                    .then(res => res.text())
+                    .then(ascii => {
+                        const neofetchResponse = `\n${ascii}
+\033[1;32madmin@ghost-nas\033[0m
+---------------------------
+\033[1;33mOS\033[0m: Ghost NAS System Custom (Ubuntu 24.04 LTS Noble)
+\033[1;33mKernel\033[0m: 6.8.0-lowlatency-BBR
+\033[1;33mUptime\033[0m: 2h 43m
+\033[1;33mShell\033[0m: bash 5.2.21
+\033[1;33mCPU\033[0m: Intel Xeon E5-2670 v3 (4) @ 3.10GHz
+\033[1;33mRAM\033[0m: 1440MiB / 8192MiB (17.5%)
+\033[1;33mDisk\033[0m: 680GB / 2000GB (34%)
+\033[1;33mNetwork\033[0m: ghost-nas.local (mDNS ativa)`;
+                        terminalOutput.innerHTML += `\n${neofetchResponse}`;
+                        terminalBox.scrollTop = terminalBox.scrollHeight;
+                    })
+                    .catch(() => {
+                        // Resposta reserva caso falhe
+                        terminalOutput.innerHTML += `\n\033[1;31m[!] Erro ao buscar a arte.txt. Verifique se o run_demo.py está ativo.\033[0m`;
+                        terminalBox.scrollTop = terminalBox.scrollHeight;
+                    });
+                return; // fetch cuida do scroll e da resposta assincronamente
+            } else if (lowerCmd === 'clear') {
+                terminalOutput.innerHTML = 'Terminal limpo. Digite help para ajuda.';
+                return;
+            } else if (lowerCmd === 'docker ps') {
+                response = `CONTAINER ID   IMAGE                  COMMAND                  CREATED         STATUS         PORTS
+45a8df23bc12   ghostnas/webui:latest  "docker-entrypoint.s…"   2 hours ago     Up 2 hours     0.0.0.0:8080->8080/tcp
+8f821de82ba9   pihole/pihole:latest    "/s6-init"               2 hours ago     Up 2 hours     0.0.0.0:80->80/tcp`;
+            } else if (lowerCmd === 'df -h') {
+                response = `Filesystem      Size  Used Avail Use% Mounted on
+udev            3.9G     0  3.9G   0% /dev
+tmpfs           793M  1.4M  791M   1% /run
+/dev/sda        220G   14G  195G   7% /
+/dev/sdb        1.8T  680G  1.1T  34% /mnt/storage`;
+            } else {
+                response = `bash: ${cmd}: comando não encontrado na demonstração.
+Digite 'help' para ajuda.`;
+            }
+
+            terminalOutput.innerHTML += `\n${response}`;
+            // Scroll automático para o final do terminal
+            terminalBox.scrollTop = terminalBox.scrollHeight;
+        }
+
+        // Gráfico do Chart.js
+        const ctx = document.getElementById('sysChart').getContext('2d');
+        const sysChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['', '', '', '', '', '', '', '', '', ''],
+                datasets: [{
+                    label: 'Uso de CPU (%)',
+                    data: [12, 15, 8, 11, 20, 14, 12, 10, 15, 12],
+                    borderColor: '#00ff88',
+                    backgroundColor: 'rgba(0, 255, 136, 0.05)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'Uso de RAM (%)',
+                    data: [18, 18, 18, 18, 18, 18, 18, 18, 18, 18],
+                    borderColor: '#00d9ff',
+                    backgroundColor: 'rgba(0, 217, 255, 0.03)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#9ca3af' }
+                    }
+                },
+                scales: {
+                    x: { grid: { color: 'rgba(255,255,255,0.03)' } },
+                    y: { 
+                        min: 0, 
+                        max: 100,
+                        grid: { color: 'rgba(255,255,255,0.03)' },
+                        ticks: { color: '#9ca3af' }
+                    }
+                }
+            }
+        });
+
+        // Loop de atualização das métricas do Dashboard (tempo real simulado)
+        setInterval(() => {
+            // Atualiza CPU
+            const cpuVal = Math.floor(Math.random() * 15) + 5; // CPU flutua entre 5% e 20%
+            document.getElementById('val-cpu').textContent = `${cpuVal}%`;
+            
+            // Atualiza Temperatura
+            const tempVal = Math.floor(Math.random() * 4) + 40; // flutua 40-44°C
+            document.getElementById('val-temp').textContent = tempVal;
+
+            // Atualiza RAM (flutua discretamente)
+            const ramVal = (17.5 + (Math.random() * 0.4 - 0.2)).toFixed(1);
+            document.getElementById('val-ram').textContent = `${ramVal}%`;
+
+            // Atualiza Taxa de rede
+            const netDown = (Math.random() * 2 + 0.5).toFixed(1);
+            const netUp = Math.floor(Math.random() * 200) + 150;
+            document.getElementById('val-net').textContent = `↓ ${netDown} MB/s`;
+            document.getElementById('val-net-up').textContent = `↑ ${netUp} KB/s`;
+
+            // Adiciona novos dados ao gráfico e remove os antigos
+            sysChart.data.datasets[0].data.shift();
+            sysChart.data.datasets[0].data.push(cpuVal);
+
+            sysChart.data.datasets[1].data.shift();
+            sysChart.data.datasets[1].data.push(parseFloat(ramVal));
+
+            sysChart.update();
+        }, 2000);
+
+        // Relógio do Uptime
+        let uptimeSec = 2 * 3600 + 43 * 60;
+        setInterval(() => {
+            uptimeSec++;
+            const days = Math.floor(uptimeSec / 86400);
+            const hours = Math.floor((uptimeSec % 86400) / 3600);
+            const minutes = Math.floor((uptimeSec % 3600) / 60);
+            
+            const dStr = days.toString().padStart(2, '0');
+            const hStr = hours.toString().padStart(2, '0');
+            const mStr = minutes.toString().padStart(2, '0');
+
+            document.getElementById('uptime-clock').textContent = `${dStr}d ${hStr}h ${mStr}m`;
+        }, 1000);
+
+    </script>
+</body>
+</html>

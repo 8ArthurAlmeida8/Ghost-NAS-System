@@ -1,0 +1,20 @@
+[Unit]
+Description=GNS — First Boot Setup (runs once)
+Documentation=https://github.com/ghost-nas/gns
+After=getty@tty1.service network.target
+Before=gns-webui.service
+ConditionPathExists=!/etc/gns/config.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/gns/scripts/gns-firstboot.sh
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes
+RemainAfterExit=yes
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

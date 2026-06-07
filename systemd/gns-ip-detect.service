@@ -1,0 +1,16 @@
+[Unit]
+Description=GNS — Network IP Detection & mDNS Announcement
+Documentation=https://github.com/ghost-nas/gns
+After=network-online.target
+Wants=network-online.target
+Before=gns-webui.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/gns/scripts/gns-detect-ip.sh
+RemainAfterExit=yes
+RuntimeDirectory=gns
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

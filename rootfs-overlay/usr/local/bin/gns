@@ -1,0 +1,230 @@
+#!/bin/bash
+# GNS — Ghost NAS System CLI
+# Uso: gns start | gns stop | gns setup | gns status | gns logs
+
+GNS_PID_FILE="/tmp/gns.pid"
+GNS_LOG_FILE="/var/log/gns/server.log"
+GNS_CONFIG="/etc/gns/config.json"
+GNS_ENTRY="/opt/gns/webui/backend/src/index.js"
+GNS_LOGO="/usr/share/gns/ascii/gns_logo.txt"
+GNS_PORT="${PORT:-8080}"
+
+_print_logo() {
+    if [ -f "$GNS_LOGO" ]; then
+        cat "$GNS_LOGO"
+    fi
+}
+
+_check_setup() {
+    if [ ! -f "$GNS_CONFIG" ]; then
+        return 1
+    fi
+    return 0
+}
+
+_do_setup() {
+    clear
+    _print_logo
+    echo ""
+    echo "  ╔═══════════════════════════════════════════╗"
+    echo "  ║     Bem-vindo ao Ghost NAS System (GNS)   ║"
+    echo "  ║         Configuração Inicial               ║"
+    echo "  ╚═══════════════════════════════════════════╝"
+    echo ""
+    echo "  Este assistente irá configurar seu usuário administrador."
+    echo ""
+
+    while true; do
+        read -p "  → Nome de usuário admin [admin]: " GNS_USER
+        GNS_USER="${GNS_USER:-admin}"
+        if [[ "$GNS_USER" =~ ^[a-zA-Z][a-zA-Z0-9_-]{1,31}$ ]]; then
+            break
+        fi
+        echo "  ✗ Nome inválido. Use letras e números (mín. 2 chars)."
+    done
+
+    while true; do
+        read -s -p "  → Senha (mín. 8 caracteres): " GNS_PASS
+        echo ""
+        if [ ${#GNS_PASS} -lt 8 ]; then
+            echo "  ✗ Senha muito curta. Use pelo menos 8 caracteres."
+            continue
+        fi
+        read -s -p "  → Confirme a senha: " GNS_PASS2
+        echo ""
+        if [ "$GNS_PASS" = "$GNS_PASS2" ]; then
+            break
+        fi
+        echo "  ✗ Senhas não coincidem. Tente novamente."
+    done
+
+    echo ""
+    echo "  ⟳ Criando configuração..."
+
+    # Hash SHA-256 da senha para a Web UI
+    GNS_HASH=$(node -e "
+      const c = require('crypto');
+      process.stdout.write(c.createHash('sha256').update(process.argv[1]).digest('hex'));
+    " "$GNS_PASS" 2>/dev/null)
+
+    mkdir -p /etc/gns
+    cat > "$GNS_CONFIG" << CONF
+{
+  "admin_user": "${GNS_USER}",
+  "admin_hash": "${GNS_HASH}",
+  "setup_complete": true,
+  "created_at": "$(date -Iseconds)"
+}
+CONF
+    chmod 600 "$GNS_CONFIG"
+
+    echo "  ✓ Usuário '${GNS_USER}' configurado com sucesso!"
+    echo ""
+}
+
+_do_start() {
+    # Verifica se já está rodando
+    if [ -f "$GNS_PID_FILE" ]; then
+        PID=$(cat "$GNS_PID_FILE")
+        if kill -0 "$PID" 2>/dev/null; then
+            echo ""
+            echo "  ⚠  GNS já está rodando! (PID: $PID)"
+            echo "  🌐  Acesse: http://localhost:${GNS_PORT}"
+            echo ""
+            return 0
+        fi
+    fi
+
+    # Garante que a pasta de log existe
+    mkdir -p /var/log/gns
+
+    clear
+    _print_logo
+    echo ""
+    echo "  ──────────────────────────────────────────────────────────"
+    echo "  🌐  GNS Web UI:  http://localhost:${GNS_PORT}"
+    echo "  📋  Logs:        gns logs"
+    echo "  🛑  Parar:       gns stop"
+    echo "  ──────────────────────────────────────────────────────────"
+    echo ""
+    echo "  ⟳ Iniciando servidor GNS..."
+    echo ""
+
+    # Inicia o servidor em background e salva o PID
+    PORT="$GNS_PORT" NODE_ENV=production node "$GNS_ENTRY" >> "$GNS_LOG_FILE" 2>&1 &
+    GNS_PID=$!
+    echo "$GNS_PID" > "$GNS_PID_FILE"
+
+    # Aguarda 2 segundos para ver se o processo sobreviveu
+    sleep 2
+    if kill -0 "$GNS_PID" 2>/dev/null; then
+        echo "  ✓ GNS iniciado com sucesso! (PID: $GNS_PID)"
+        echo "  🌐  Abre no navegador:  http://localhost:${GNS_PORT}"
+        echo ""
+    else
+        echo "  ✗ GNS falhou ao iniciar! Veja os logs:"
+        echo ""
+        tail -20 "$GNS_LOG_FILE"
+        rm -f "$GNS_PID_FILE"
+        return 1
+    fi
+}
+
+_do_stop() {
+    if [ ! -f "$GNS_PID_FILE" ]; then
+        echo ""
+        echo "  ℹ  GNS não está rodando."
+        echo ""
+        return 0
+    fi
+    PID=$(cat "$GNS_PID_FILE")
+    if kill -0 "$PID" 2>/dev/null; then
+        kill "$PID"
+        rm -f "$GNS_PID_FILE"
+        echo ""
+        echo "  ✓ GNS parado com sucesso."
+        echo ""
+    else
+        rm -f "$GNS_PID_FILE"
+        echo ""
+        echo "  ℹ  GNS não estava rodando (PID desapareceu)."
+        echo ""
+    fi
+}
+
+_do_status() {
+    echo ""
+    if [ -f "$GNS_PID_FILE" ]; then
+        PID=$(cat "$GNS_PID_FILE")
+        if kill -0 "$PID" 2>/dev/null; then
+            echo "  ✅  GNS está RODANDO (PID: $PID)"
+            echo "  🌐  http://localhost:${GNS_PORT}"
+        else
+            echo "  ❌  GNS está PARADO (PID fantasma encontrado)"
+        fi
+    else
+        echo "  ❌  GNS está PARADO"
+    fi
+
+    if [ -f "$GNS_CONFIG" ]; then
+        ADMIN=$(node -e "try{const c=require('fs').readFileSync('$GNS_CONFIG','utf8');console.log(JSON.parse(c).admin_user);}catch(e){console.log('?');}" 2>/dev/null)
+        echo "  👤  Admin: ${ADMIN:-desconhecido}"
+    else
+        echo "  ⚠   Setup não concluído — rode: gns setup"
+    fi
+    echo ""
+}
+
+_do_logs() {
+    if [ -f "$GNS_LOG_FILE" ]; then
+        tail -f "$GNS_LOG_FILE"
+    else
+        echo "  ℹ  Nenhum log encontrado ainda."
+    fi
+}
+
+# ── Main ─────────────────────────────────────────────────────────
+CMD="${1:-help}"
+
+case "$CMD" in
+    start)
+        if ! _check_setup; then
+            echo "  ⚠  Setup não encontrado. Rodando configuração inicial..."
+            echo ""
+            _do_setup
+        fi
+        _do_start
+        ;;
+    stop)
+        _do_stop
+        ;;
+    setup)
+        _do_setup
+        ;;
+    status)
+        _do_status
+        ;;
+    logs)
+        _do_logs
+        ;;
+    restart)
+        _do_stop
+        sleep 1
+        if ! _check_setup; then
+            _do_setup
+        fi
+        _do_start
+        ;;
+    *)
+        echo ""
+        echo "  Ghost NAS System (GNS) — Comandos disponíveis:"
+        echo ""
+        echo "    gns start    — Inicia o servidor GNS"
+        echo "    gns stop     — Para o servidor GNS"
+        echo "    gns restart  — Reinicia o servidor GNS"
+        echo "    gns status   — Mostra o status atual"
+        echo "    gns setup    — Roda o assistente de configuração"
+        echo "    gns logs     — Mostra os logs em tempo real"
+        echo ""
+        ;;
+esac
